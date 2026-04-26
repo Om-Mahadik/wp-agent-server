@@ -4,7 +4,7 @@ export function parseWhatsappMessage(body) {
   if (!message) return null;
 
   return {
-    userId: message.from,
+    userId: message.from.replace("+", ""), // 🔥 FIX HERE
     text: message.text?.body || ""
   };
 }

@@ -1,0 +1,56 @@
+import Conversation from "../models/conversation.model.js";
+import { parseWhatsappMessage } from "../utils/parseWhatsappMessage.js";
+
+// VERIFY WEBHOOK (Meta handshake)
+export function verifyWebhook(req, res) {
+  const VERIFY_TOKEN = process.env.VERIFY_TOKEN;
+
+  const mode = req.query["hub.mode"];
+  const token = req.query["hub.verify_token"];
+  const challenge = req.query["hub.challenge"];
+
+  if (mode === "subscribe" && token === VERIFY_TOKEN) {
+    console.log("Webhook verified ✅");
+    return res.status(200).send(challenge);
+  }
+
+  return res.sendStatus(403);
+}
+
+// HANDLE INCOMING MESSAGES
+export async function handleWebhook(req, res) {
+  try {
+    const data = parseWhatsappMessage(req.body);
+
+    if (!data) {
+      return res.sendStatus(200);
+    }
+
+    const { userId, text } = data;
+
+    console.log("👤 USER:", userId);
+    console.log("💬 TEXT:", text);
+
+    let convo = await Conversation.findOne({ userId });
+
+    if (!convo) {
+      convo = new Conversation({
+        userId,
+        messages: []
+      });
+    }
+
+    convo.messages.push({
+      role: "user",
+      text,
+      timestamp: new Date()
+    });
+
+    await convo.save();
+
+    return res.sendStatus(200);
+  } catch (err) {
+    console.error("Webhook Error:", err);
+    return res.sendStatus(200);
+  }
+}

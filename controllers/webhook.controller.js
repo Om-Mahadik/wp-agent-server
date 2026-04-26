@@ -41,7 +41,7 @@ export async function handleWebhook(req, res) {
     }
 
     convo.messages.push({
-      role: "user",
+      sender: "user",
       text,
       timestamp: new Date()
     });

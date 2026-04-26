@@ -1,6 +1,7 @@
 import Conversation from "../models/conversation.model.js";
 import { parseWhatsappMessage } from "../utils/parseWhatsappMessage.js";
 import { sendMessage } from "../services/whatsapp.service.js";
+import { getGeminiReply } from "../services/gemini.service.js";
 
 // VERIFY WEBHOOK (Meta handshake)
 export function verifyWebhook(req, res) {
@@ -23,9 +24,7 @@ export async function handleWebhook(req, res) {
   try {
     const data = parseWhatsappMessage(req.body);
 
-    if (!data) {
-      return res.sendStatus(200);
-    }
+    if (!data) return res.sendStatus(200);
 
     const { userId, text } = data;
 
@@ -51,19 +50,28 @@ export async function handleWebhook(req, res) {
 
     await convo.save();
 
-    // 3. TEST REPLY (heartbeat)
-    await sendMessage(userId, "working");
+    // 3. Get last 5 messages for context
+    const lastMessages = convo.messages.slice(-5);
 
-    // 4. Save bot message also (optional but good practice)
+    // 4. Get AI response from Gemini
+    const aiReply = await getGeminiReply(lastMessages);
+
+    console.log("🤖 AI REPLY:", aiReply);
+
+    // 5. Send reply to WhatsApp
+    await sendMessage(userId, aiReply);
+
+    // 6. Save bot message
     convo.messages.push({
       sender: "bot",
-      text: "working",
+      text: aiReply,
       timestamp: new Date()
     });
 
     await convo.save();
 
     return res.sendStatus(200);
+
   } catch (err) {
     console.error("Webhook Error:", err);
     return res.sendStatus(200);

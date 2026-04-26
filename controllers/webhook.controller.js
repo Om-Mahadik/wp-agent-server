@@ -1,5 +1,6 @@
 import Conversation from "../models/conversation.model.js";
 import { parseWhatsappMessage } from "../utils/parseWhatsappMessage.js";
+import { sendMessage } from "../services/whatsapp.service.js";
 
 // VERIFY WEBHOOK (Meta handshake)
 export function verifyWebhook(req, res) {
@@ -31,6 +32,7 @@ export async function handleWebhook(req, res) {
     console.log("👤 USER:", userId);
     console.log("💬 TEXT:", text);
 
+    // 1. Find or create conversation
     let convo = await Conversation.findOne({ userId });
 
     if (!convo) {
@@ -40,9 +42,22 @@ export async function handleWebhook(req, res) {
       });
     }
 
+    // 2. Save user message
     convo.messages.push({
       sender: "user",
       text,
+      timestamp: new Date()
+    });
+
+    await convo.save();
+
+    // 3. TEST REPLY (heartbeat)
+    await sendMessage(userId, "working");
+
+    // 4. Save bot message also (optional but good practice)
+    convo.messages.push({
+      sender: "bot",
+      text: "working",
       timestamp: new Date()
     });
 
